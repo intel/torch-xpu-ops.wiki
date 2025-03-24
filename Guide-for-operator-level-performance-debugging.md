@@ -9,4 +9,5 @@ rm -rf benchmark && git clone https://github.com/pytorch/benchmark
 cd benchmark && git checkout 373ffb19dc470f4423a3176a4133f8f4b3cdb5bd && pip install -r requirements.txt
 python install.py --continue_on_fail
 pip install -e .
+cd ..
 ```
