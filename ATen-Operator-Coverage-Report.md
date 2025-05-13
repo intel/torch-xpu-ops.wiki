@@ -33,7 +33,7 @@ sparse_keys: 160
 sparse_csr_keys: 127
 nested_tensor_keys: 93
  
-============ basic_keys ============ <- missing keys (basic)
+============ basic_keys ============ <- Ops not available on XPU compared to CUDA. (basic)
 _cholesky_solve_helper
 _conv_depthwise2d
 _conv_depthwise2d.out
@@ -41,8 +41,6 @@ _cslt_compress
 _cslt_sparse_mm
 ...
 ============ sparse_keys ============ <- Ops not available on XPU compared to CUDA. (basic)
-...
-============ sparse_keys ============ <- Ops not available on XPU compared to CUDA. (sparse)
 ...
 ============ nested_tensor_keys ============ <- Ops not available on XPU compared to CUDA. (nested tensor)
 ...
