@@ -9,7 +9,7 @@ python setup.py install
 ```
 _Note: There is no need to complete the build; just wait for the codegen to finish, which usually happens before building the kernel._
 
-2. Report generate.
+2. Report generation.
 ```bash
 python pytorch/third_party/torch-xpu-ops/tools/check_ops.py
 ```
