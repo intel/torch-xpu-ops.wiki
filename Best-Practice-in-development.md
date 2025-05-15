@@ -1,0 +1,1 @@
+* When you develop on a branch, use `rebase` instead of `merge` because `merge` may flood the actual new commits on `main` branch. 
