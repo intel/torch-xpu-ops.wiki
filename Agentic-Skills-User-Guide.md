@@ -1,0 +1,198 @@
+# Agentic Skills User Guide
+
+torch-xpu-ops provides four agentic skills for systematic XPU backend development and analysis. Each skill handles a distinct user scenario.
+
+## Skill Overview
+
+| Skill | When to Use |
+|-------|-------------|
+| `xpu-nightly-ci-fix` | Analyze and fix failing nightly CI tests |
+| `issue-handler` | Handle a single reported GitHub issue end-to-end |
+| `oob-perf-analysis` | Analyze XPU vs CUDA software efficiency via roofline |
+| `xpu-alignment` + `issue-handler` | Scan upstream PyTorch for XPU-relevant bugs, then fix them |
+
+---
+
+## Scenario 1: Fix Nightly CI Failures (Local Agent)
+
+**Use case:** Nightly CI tests are failing on XPU. Run the agent locally to automatically verify, analyze root cause, and fix each failure.
+
+**Prerequisites:**
+1. Download and configure OpenCode AI
+2. Load the skill by invoking `/xpu-nightly-ci-fix`
+3. Prepare CI failure report (paste or point to the report)
+
+**Invoke:**
+```
+Run the xpu-nightly-ci-fix skill and paste the CI failure report below:
+
+I have a nightly CI failure report from 2026-06-08. Here are the failing tests:
+- test_ops_xpu.py::TestBinaryUfuncsXPU::test_add_xpu
+- test_nn_xpu.py::TestNNXPU::test_relu_xpu
+PyTorch commit: abc123def
+```
+
+**Workflow:**
+
+1. **Parse failure report** — agent extracts date, commit, failing tests
+2. **Checkout origin/main** and rebuild PyTorch
+3. **Reproduce each failure locally** and confirm
+4. **Analyze root cause** by category:
+   - XPU backend bug
+   - Tolerance too tight
+   - Stale skip decorator
+   - Upstream regression
+   - Test infrastructure
+5. **Apply fixes** aligned with CUDA reference
+6. **Verify each fix individually** — run test, confirm pass, lint, commit
+7. **Generate summary report** to `agent_space_xpu/summary_<report_date>.md`
+
+**Branch strategy:** Each fix is a separate commit/PR. Fixes in torch-xpu-ops kernel code require a separate PR to intel/torch-xpu-ops.
+
+---
+
+## Scenario 2: Fix a Single GitHub Issue (UT Fix)
+
+**Use case:** A specific GitHub issue is reported on pytorch or torch-xpu-ops. Configure issue-handler, paste the issue, and let the agent fix it end-to-end.
+
+**Prerequisites:**
+1. Load the `issue-handler` skill by invoking `/issue-handler`
+2. Paste the GitHub issue URL or raw issue body
+
+**Invoke:**
+```
+Fix the issue https://github.com/pytorch/pytorch/issues/123456
+```
+
+**Pipeline:**
+
+```
+format -> verify-exists -> triage -> propose-fix -> verify-fix -> report
+```
+
+| Stage | Sub-skill | Purpose |
+|-------|-----------|---------|
+| 1. Format | `issue-format` | Classify bug/nonbug, extract metadata |
+| 2. Verify | `test-verification` | Confirm failure reproduces locally |
+| 3. Triage | `xpu-issues-triaging` | Root cause, fix strategy, verdict |
+| 4. Propose fix | `issue-fix` | Implement fix |
+| 5. Verify fix | `test-verification` | Re-run to confirm resolution |
+| 6. Report | issue-handler | Summarize outcome |
+
+**Execution modes:**
+- **Interactive (default):** agent asks user when blocked
+- **Pipeline:** no human, agent writes status to issue body directly
+
+---
+
+## Scenario 3: Analyze OOB Performance (Roofline)
+
+**Use case:** Compare XPU vs CUDA software efficiency using T1/T2/R roofline methodology. User specifies raw logs directly (no download step).
+
+**Prerequisites:**
+1. Load the `oob-perf-analysis` skill by invoking `/oob-perf-analysis`
+2. Prepare raw logs directory with expected layout
+
+**Input layout** (user provides path directly, no download):
+
+```
+<user_raw_logs>/<session>/
+  <model>/
+    t1/rcpi1-ins0.log
+    xpu_profiler/timeline/trace.json
+    cuda_profiler/timeline/trace.json
+    unitrace/python.<pid>.json
+    xpu_t2/rcpi1-ins0.log
+    cuda_t2/rcpi1-ins0.log
+```
+
+**Invoke:**
+```
+Run oob-perf-analysis with my_raw_logs/session20250611
+```
+
+**Metrics:**
+- **T1** — roofline projection (hardware minimum time given compute + memory work)
+- **T2** — measured wall-clock batch latency
+- **R = T1/T2** — software efficiency (XPU vs CUDA directly comparable)
+
+**Reports generated** under `agent_space_xpu/reports/<session>/`:
+
+| Report | Path |
+|--------|------|
+| Per-model | `models/<model>.md` |
+| Fleet summary | `summary_eager_inference.md` |
+| Graph consistency | `graph_consistency_eager_inference.md` |
+| Insights | `insights_summary.md` |
+
+**Operating rules:**
+1. Read `methodology.md` before computing any metric
+2. Read `inputs.md` before accessing any artifact
+3. Use platform-specific cache-adjusted memory columns (col 5/6/7), never raw memory
+
+---
+
+## Scenario 4: Align CUDA and XPU (Two Skills)
+
+**Use case:** Scan upstream PyTorch for bugs that affect XPU but lack CUDA alignment, then fix them using a two-step workflow.
+
+**Step 1: Discover unaligned issues**
+
+**Prerequisites:**
+1. Load the `xpu-alignment` skill by invoking `/xpu-alignment`
+2. Provide a scan window
+
+**Invoke:**
+```
+Run the xpu-alignment for 2026-06-01 to 2026-06-07
+```
+
+**Workflow (Step 1):**
+
+1. **Preflight** — verify XPU interpreter, GitHub access, create output dirs
+2. **Collect candidates** — search pytorch/pytorch issues/PRs/commits in scan window
+3. **Filter** — title filter → ledger; then batch deep-fetch details
+4. **Write reproducers** — XPU-adapted `repro_<id>.py` scripts
+5. **Serial execution** — run each repro, capture `RESULT:` logs
+6. **Batch route** — apply bucket rules to confirmed/related-failure candidates
+7. **Write reports** — `full_scan.md` + `issue_drafts.md`
+8. **Agent asks before filing** — user confirms before any GitHub issue creation
+
+**Output layout** under `agent_space_xpu/runs/<scan-window>/`:
+
+```
+artifacts/   raw_candidates.json, candidate_ledger.jsonl, details/<id>.json, output_<id>.log, collect_env.txt
+scripts/     repro_<id>.py
+reports/     full_scan.md, issue_drafts.md
+```
+
+**Step 2: Fix discovered issues**
+
+For each issue/PR identified in Step 1 that needs fixing:
+
+**Invoke:**
+```
+Fix the issue https://github.com/pytorch/pytorch/issues/<id>
+```
+
+Use the `issue-handler` pipeline (Scenario 2) to implement and verify the fix.
+
+**Two-skill flow summary:**
+
+| Step | Skill | Output |
+|------|-------|--------|
+| 1 | `xpu-alignment` | Reports + issue drafts identifying unaligned bugs |
+| 2 | `issue-handler` | Verified fix, PR ready for submission |
+
+---
+
+## Quick Reference
+
+| Task | Skill(s) | Invoke |
+|------|----------|--------|
+| Fix failing CI tests | `xpu-nightly-ci-fix` | `Run xpu-nightly-ci-fix and paste CI report` |
+| Fix a single UT issue | `issue-handler` | `Fix the issue <url>` |
+| Analyze OOB perf | `oob-perf-analysis` | `Run oob-perf-analysis with <path>` |
+| Align CUDA+XPU | `xpu-alignment` -> `issue-handler` | 1. `Run xpu-alignment for <window>` 2. `Fix issue <id>` |
+
+All skills write to `agent_space_xpu/` (git-ignored scratch space). Outputs are never written elsewhere without explicit user instruction.
