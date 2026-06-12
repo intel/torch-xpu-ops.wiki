@@ -1,6 +1,8 @@
 # Agentic Skills User Guide
 
-torch-xpu-ops provides four agentic skills for systematic XPU backend development and analysis. Each skill handles a distinct user scenario.
+torch-xpu-ops provides several agentic skills for systematic XPU backend development and analysis. 
+
+This is a guide for how to use agentic skills for 4 different user scenarios.
 
 ## Skill Overview
 
