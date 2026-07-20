@@ -19,22 +19,41 @@ startup. Two things you'll hit if this is wrong:
 - Skill can't read `pytorch/` sources when it lives outside the current
   working directory → **launch opencode from the parent directory that
   contains BOTH `pytorch/` and `torch-xpu-ops/`**, or add the extra path
-  via `opencode` `--allowed-paths` / `~/.config/opencode/opencode.json`
-  `permissions` block.
+  via `opencode` `--allowed-paths` / `~/.config/opencode/opencode.jsonc`
+  `permission` block.
 - Skill can't write `agent_space_xpu/` → make sure it exists and is
   writable by the user running opencode; it is git-ignored, safe to `mkdir`.
 
-Minimal `~/.config/opencode/opencode.json` for these skills:
+Minimal `~/.config/opencode/opencode.jsonc` for these skills:
 
-```json
+```jsonc
 {
-  "permissions": {
-    "bash": "ask",
-    "edit": "allow",
-    "read": "allow"
+  "$schema": "https://opencode.ai/config.json",
+  "permission": {
+    "bash": { "*": "ask" },
+    "edit": { "*": "allow" },
+    "external_directory": { "*": "allow" }
   }
 }
 ```
+
+**Pipeline mode requires everything be pre-approved** (there is no human
+to answer `ask` prompts). If you plan to run `issue-handler` or
+`xpu-alignment` unattended, set `bash` to `allow` as well:
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "permission": {
+    "bash": { "*": "allow" },
+    "edit": { "*": "allow" },
+    "external_directory": { "*": "allow" }
+  }
+}
+```
+
+Anything left as `"ask"` will block the pipeline the first time the
+agent shells out, and pipeline mode has no way to answer it.
 
 ### 2. GitHub access (`gh` CLI + token)
 
