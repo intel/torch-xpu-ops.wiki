@@ -4,6 +4,79 @@ torch-xpu-ops provides several agentic skills for systematic XPU backend develop
 
 This is a guide for how to use agentic skills for 4 different user scenarios.
 
+## OpenCode setup & repo permissions
+
+All skills run under [OpenCode AI](https://opencode.ai/). Before invoking any
+skill, make sure OpenCode has both **filesystem** and **GitHub** permissions
+for the target repos, otherwise the skill will silently fail or ask you to
+retry.
+
+### 1. Filesystem / repo access
+
+OpenCode only reads and writes files inside directories it was granted at
+startup. Two things you'll hit if this is wrong:
+
+- Skill can't read `pytorch/` sources when it lives outside the current
+  working directory → **launch opencode from the parent directory that
+  contains BOTH `pytorch/` and `torch-xpu-ops/`**, or add the extra path
+  via `opencode` `--allowed-paths` / `~/.config/opencode/opencode.json`
+  `permissions` block.
+- Skill can't write `agent_space_xpu/` → make sure it exists and is
+  writable by the user running opencode; it is git-ignored, safe to `mkdir`.
+
+Minimal `~/.config/opencode/opencode.json` for these skills:
+
+```json
+{
+  "permissions": {
+    "bash": "ask",
+    "edit": "allow",
+    "read": "allow"
+  }
+}
+```
+
+### 2. GitHub access (`gh` CLI + token)
+
+Every skill except `oob-perf-analysis` calls `gh` under the hood
+(fetching issues, PRs, comments, labels; for pipeline mode also posting
+comments and applying `agent:*` labels). OpenCode does not proxy this —
+it shells out to your `gh` CLI, so `gh` must be authenticated with a
+token that has the right scopes:
+
+| Skill | Required scopes (classic PAT) | Fine-grained equivalent |
+|-------|-------------------------------|--------------------------|
+| `issue-handler` (interactive) | `repo` (or at minimum `read:issues`) | Issues: **Read** |
+| `issue-handler` (pipeline)    | `repo` (needs `write:issues`) | Issues: **Read & Write**, Metadata: Read |
+| `xpu-alignment`               | `repo` (search + read issues/PRs/commits) | Issues: Read, Pull requests: Read, Contents: Read, Metadata: Read |
+| `xpu-nightly-ci-fix`          | `repo` (read CI logs, push fix branches) | Contents: Read & Write, Actions: Read, Issues: Read |
+
+Verify before starting a session:
+
+```bash
+gh auth status                  # must show "Logged in to github.com"
+gh auth refresh -s repo         # add missing scope if needed
+# or for fine-grained tokens, regenerate at
+# https://github.com/settings/personal-access-tokens
+```
+
+If `gh auth status` fails or the token is missing `write:issues`,
+`issue-handler` in **pipeline mode** degrades to interactive mode (it
+cannot post state comments or apply labels). See the issue-handler
+skill's *Prerequisites* section for the exact permission contract.
+
+### 3. Common permission errors
+
+| Symptom | Cause | Fix |
+|---------|-------|-----|
+| `HTTP 403: Resource not accessible by integration` from `gh api` | Token missing `write:issues` | `gh auth refresh -s repo` |
+| `HTTP 404` on a private/internal issue | Token has no `repo` scope | Regenerate PAT with `repo` |
+| OpenCode: `permission denied writing agent_space_xpu/...` | Directory not writable / not in allowed paths | `mkdir -p agent_space_xpu && chmod u+rw agent_space_xpu`; relaunch opencode from repo root |
+| OpenCode: `path outside allowed roots: /.../pytorch/...` | Launched opencode from `torch-xpu-ops/` only | Relaunch from the parent dir, or add path to `permissions` in `opencode.json` |
+| `gh: command not found` | `gh` CLI not installed | Install: <https://cli.github.com/> |
+
+---
+
 ## Skill Overview
 
 | Skill | When to Use |
