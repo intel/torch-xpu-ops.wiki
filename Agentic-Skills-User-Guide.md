@@ -133,6 +133,9 @@ PyTorch commit: abc123def
 **Prerequisites:**
 1. Load the `issue-handler` skill by invoking `/issue-handler`
 2. Paste the GitHub issue URL or raw issue body
+3. **`gh` CLI authenticated with `read:issues` + `write:issues`** (classic PAT: `repo`; fine-grained: Issues **Read & Write**, Metadata Read). See [OpenCode setup & repo permissions](#2-github-access-gh-cli--token) above. Verify with `gh auth status`.
+   - Interactive mode: `read:issues` is enough — the agent only *fetches* the issue.
+   - Pipeline mode: `write:issues` is required — the agent posts state comments, edits its own comment via `gh api ... -X PATCH`, and applies `agent:*` labels. Without write access, pipeline mode will fail with `HTTP 403: Resource not accessible`; fall back to interactive.
 
 **Invoke:**
 ```
