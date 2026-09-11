@@ -12,7 +12,8 @@ Trigger it by posting a comment on an issue or a PR.
   `merge -f` and `fix` are `OWNER` / `MEMBER` only; `help` is open to anyone.
 - Context: `fix` / `triage` only work on **open issues**; every other command is **PR-only**; `help` works on both.
 - The old `/merge` is deprecated — use `@torchxpubot merge`.
-- Cost of the AI commands (review / ut-check / fix / triage) is logged to issue #4251.
+- Cost of the AI commands (review / ut-check / fix / triage) is logged to
+  [issue #4251](https://github.com/intel/torch-xpu-ops/issues/4251).
 
 ## Commands
 
