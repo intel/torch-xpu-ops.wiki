@@ -55,6 +55,25 @@ and `--onto` must be a branch named `release/x.xx`.
   applies stage labels. A run is capped at 300 minutes.
 - A malformed command gets an "invalid command" reply; insufficient permission gets a "permission denied" reply.
 
+## Hard rule: before you run `@torchxpubot fix`
+
+A `fix` run occupies a shared XPU runner for up to 300 minutes and costs real money.
+Do not fire it speculatively. All of the following must hold:
+
+1. **The issue has a concrete reproducer** — an exact command plus expected vs. actual output.
+   If it does not, run `@torchxpubot triage` first (cheap, text-only) and fix the issue body.
+2. **The failure is reachable on the runner** — `xpu-agent` machines are BMG/PVC. A bug that needs
+   other hardware, a specific driver stack, or a customer workload is not `fix` material.
+3. **It is one bug, not an epic** — a single failing test or a single defect. File a feature request
+   or a vague "X is slow" report elsewhere; `fix` will just burn the runner.
+4. **No run is already in flight on that issue** — runs are serialized per issue and queue up rather
+   than cancel. Check the existing session comment before commenting again.
+5. **You own the follow-up** — whoever triggers the run reviews the result and posts a verdict with
+   the review template. A run that nobody reviews is wasted budget.
+
+`fix` only works on an **open issue** and only for `OWNER` / `MEMBER`; anything else is rejected
+outright.
+
 ## Hard rule: understand before you create a PR
 
 > **You may only open a PR from the artifact patch after you have reviewed the patch yourself
