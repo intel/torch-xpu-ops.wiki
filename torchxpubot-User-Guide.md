@@ -50,6 +50,7 @@ and `--onto` must be a branch named `release/x.xx`.
 - **`fix` never pushes**: the fix is committed to a local `agent/fix-issue-<N>` branch and exported as a
   **patch artifact** on the workflow run. You download it, review it, and open the PR yourself.
   A patch under `unverified/` means the fix never passed verification — treat it with extra care.
+- **`fix` runs on Linux + BMG only** for now; other platforms may be added later if needed.
 - **`fix` is observable**: a run leaves exactly one comment, updated in place at every stage
   (triage → root cause → diff → verification). It also writes status markers into the issue body and
   applies stage labels. A run is capped at 300 minutes.
@@ -62,8 +63,9 @@ Do not fire it speculatively. All of the following must hold:
 
 1. **The issue has a concrete reproducer** — an exact command plus expected vs. actual output.
    If it does not, run `@torchxpubot triage` first (cheap, text-only) and fix the issue body.
-2. **The failure is reachable on the runner** — `xpu-agent` machines are BMG/PVC. A bug that needs
-   other hardware, a specific driver stack, or a customer workload is not `fix` material.
+2. **The failure is reachable on the runner** — `fix` currently runs on **Linux + BMG only**
+   (more platforms may be added later if there is demand). A bug that needs other hardware,
+   another OS, a specific driver stack, or a customer workload is not `fix` material.
 3. **It is one bug, not an epic** — a single failing test or a single defect. File a feature request
    or a vague "X is slow" report elsewhere; `fix` will just burn the runner.
 4. **No run is already in flight on that issue** — runs are serialized per issue and queue up rather
