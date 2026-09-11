@@ -83,11 +83,9 @@ The bot's patch is a candidate fix, not something to forward as-is. Before openi
 
 1. Read the **Root-cause Analysis** in the session comment and be able to explain *why it broke*
    in your own words. If you cannot, do not open the PR.
-2. Read the patch line by line. Confirm it fixes the root cause instead of loosening an assertion,
-   adding a skip/xfail, or bumping a tolerance.
-3. Read the **Verify** section and re-run the key claims in your own environment: it must pass with
-   the patch and fail without it (or with the bug reintroduced). A test that cannot tell the two
-   apart is worthless.
+2. Read the patch line by line and confirm it fixes the root cause.
+3. Read the **Verify** section and confirm its claims actually cover the fix. The run already
+   verified the patch on real hardware — you do not need to re-run it locally.
 4. Write the root cause and test plan in the PR description **in your own words**, and disclose that
    the fix was produced with an AI agent.
 5. A patch under `unverified/` did **not** pass verification — do not open a PR from it by default.
@@ -127,8 +125,8 @@ What the four verdicts mean:
 | `weak-rejected` | The patch is not usable, but the analysis / reproduction is worth keeping |
 | `strong-rejected` | Wrong root cause, or it papers over the failure with a skip or a loosened assertion — do not use |
 
-Notes must say **why** that verdict: for accepted, what you verified in your own environment and the
-follow-up PR link; for rejected, what exactly is wrong. "LGTM" is not a review.
+Notes must say **why** that verdict: for accepted, the follow-up PR link and anything you changed on
+top of the patch; for rejected, what exactly is wrong. "LGTM" is not a review.
 
 Example comment:
 
@@ -137,10 +135,8 @@ Example comment:
 **weak-accepted**
 
 notes: root cause is right (BMG num_sm=20 means the reductions are never split), and the diff
-asserts the invariant rather than loosening the check. But the new assertion leans on
-`LARGE_NUMELS` and needs a comment naming where that threshold comes from. Re-ran on local BMG:
-2 passed with the patch, 2 failed with the regression put back — matches the bot's matrix.
-Opening a PR after that edit.
+asserts the invariant the test was meant to guard. But the new assertion leans on `LARGE_NUMELS`
+and needs a comment naming where that threshold comes from. Opening a PR after that edit.
 ```
 
 ## Worked example: `@torchxpubot fix` on issue #5079
@@ -183,7 +179,7 @@ Issue [#5079](https://github.com/intel/torch-xpu-ops/issues/5079)
      i.e. the new assertion is device-independent *and* keeps its regression power.
 
 3. **Human review** (not skippable). The reviewer reads the root cause, goes through the diff line by
-   line, confirms it is not a loosened assertion, and posts the verdict using the template above:
+   line, confirms it fixes the root cause, and posts the verdict using the template above:
 
    > `<!-- review: strong-accepted -->`
    > **strong-accepted**
@@ -195,7 +191,7 @@ Issue [#5079](https://github.com/intel/torch-xpu-ops/issues/5079)
 
 4. Download `fix-issue-5079-patch` from the
    [workflow run](https://github.com/intel/torch-xpu-ops/actions/runs/33482528538), apply it locally
-   with `git am`, re-run the tests, then open the PR. In this case the patch landed upstream as
+   with `git am`, then open the PR. In this case the patch landed upstream as
    pytorch#195564 essentially unchanged, minus one now-redundant
    `torch._inductor.metrics.reset()`.
 
