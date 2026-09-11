@@ -176,10 +176,8 @@ Issue [#5079](https://github.com/intel/torch-xpu-ops/issues/5079)
      |---|---|
      | Fixed test (BMG) | 2 passed (was 2 failed) |
      | Regression reintroduced (BMG) | 2 failed |
-     | PVC-sim, correct codegen | 2 passed |
-     | PVC-sim, regression | 2 failed |
 
-     i.e. the new assertion is device-independent *and* keeps its regression power.
+     i.e. the new assertion still has the regression power the old one had lost.
 
 3. **Human review** (not skippable). The reviewer reads the root cause, goes through the diff line by
    line, confirms it fixes the root cause, and posts the verdict using the template above:
