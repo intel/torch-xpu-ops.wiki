@@ -170,14 +170,7 @@ Issue [#5079](https://github.com/intel/torch-xpu-ops/issues/5079)
    - **Fix** — assert the invariant the test's own comment states — each very large reduction gets
      its own kernel — reusing the partitioner's `xnumel * rnumel > LARGE_NUMELS` gate.
      One file, `test/inductor/test_combo_kernels.py`, +15/-4.
-   - **Verify** — verdict **PASSED**, with the full matrix:
-
-     | Configuration | Result |
-     |---|---|
-     | Fixed test (BMG) | 2 passed (was 2 failed) |
-     | Regression reintroduced (BMG) | 2 failed |
-
-     i.e. the new assertion still has the regression power the old one had lost.
+   - **Verify** — verdict **PASSED**: 2 failed before the patch, 2 passed after.
 
 3. **Human review** (not skippable). The reviewer reads the root cause, goes through the diff line by
    line, confirms it fixes the root cause, and posts the verdict using the template above:
