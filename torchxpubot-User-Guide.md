@@ -331,24 +331,26 @@ then edited in place for the rest of the run — a run never leaves a second com
 
 ### 2. What the run does
 
-Everything lands in the one [session comment](https://github.com/intel/torch-xpu-ops/issues/5272#issuecomment-5707210207),
-one collapsed block per stage. Read them in this order — this is also the order in which the run
-can lose you: if triage got the sub-items wrong, nothing after it matters.
+`triage → reproduce → root-cause → implement → verify → fan-out report`, one collapsed block per
+stage in the [session comment](https://github.com/intel/torch-xpu-ops/issues/5272#issuecomment-5707210207),
+appended as each stage lands. In this run:
 
-| Block | What it said in this run | What you check |
-|---|---|---|
-| **Triage** | `batch-bug (heterogeneous)`, scope `torch-xpu-ops`, sub-items **4-7** = `pytorch/pytorch#197334`-`#197337`, all four the same `test_overrides.py::test_redispatch` parametrization of `scatter` differing only in float8 dtype, so grouped: 4 takes the fix, 5-7 are re-checked against it | that the sub-item list is exactly the tests you asked about, and that the seq → upstream-issue mapping is right — this table is where `item=` comes from |
-| **Reproduce** | nightly `2.15.0.dev20260916+xpu`, Arc Pro B60 (BMG); all four **REPRODUCED** with `NotImplementedError: "scatter_fill_base_kernel_func" not implemented for 'Float8_e4m3fn'`, matching the [CI shard-2 log](https://github.com/pytorch/pytorch/actions/runs/35124362966/job/104899780614) at OpInfo sample index 8 | that the observed signature is the CI signature, and the environment line (wheel + card). Note the honest detail here: the node ids collect 0 items on that wheel because the fp8 parametrization landed upstream after the nightly cut, so the reproduction drove the kernel directly and the node ids were used for the source-build verify |
-| **Root cause** | `ScatterFillBaseKernel` had no `TensorAssign` overload, so `scatter.value` fell into the generic `func_t` overload whose `AT_DISPATCH_ALL_TYPES_AND_COMPLEX_AND3` has no float8 entries. Surfaced by upstream `bdc64e298bd3` adding `dtypesIfCUDA=all_types_complex_float8_and(...)` to `OpInfo('scatter')`, which XPU inherits | that it explains *why now* as well as *why broken*, and names the upstream precedent you can compare against |
-| **Implement** | +51 lines in `src/ATen/native/xpu/sycl/ScatterGatherKernels.cpp`: a `const TensorAssign&` overload dispatching via `AT_DISPATCH_V2(..., AT_EXPAND(AT_FLOAT8_TYPES), ...)`, the same list upstream CUDA uses. Rejected alternative: widening the generic `func_t` dispatch (would drag fp8 into `ReduceAdd`) | the diff, line by line, and whether the rejected alternative was rejected for the right reason |
-| **Verify** | source build of pytorch `origin/main@7280527` with `third_party/torch-xpu-ops` on the fix branch, `TORCH_XPU_ARCH_LIST=bmg,pvc`: 4 FAIL → 4 PASS, plus `test_scatter_gather_ops.py -k xpu` 85 passed / 1 skipped and `test_overrides.py -k "xpu and (scatter or gather)"` 143 passed | that the before/after was measured on the affected path, and what the regression net actually covered. Watch for verdicts resting on a *control* instead of a real before/after (see the timeout case in [Runner environment](#runner-environment-and-what-it-cannot-reproduce)) |
-| **Batch fan-out** | 4 = `FIXED` on `agent/fix-issue-5272-4-test_redispatch_scatter`; 5, 6, 7 = `COVERED` by the same branch | one row per sub-item, and the branch name you will look for in the artifact |
-| **Summary** | branch, base `1a18a33169ec32d1aa4d835833c9192e76cd793b`, changed files, "nothing was pushed" | — |
+- **triage** — 4 sub-items, `pytorch/pytorch#197334`-`#197337`, all the same `scatter` fp8
+  parametrization, so grouped: 4 takes the fix, 5-7 are re-checked against it. *This numbered list is
+  where `item=` comes from.*
+- **reproduce** — nightly `2.15.0.dev20260916+xpu` on Arc Pro B60: all four REPRODUCED with the CI's
+  `NotImplementedError: "scatter_fill_base_kernel_func" not implemented for 'Float8_e4m3fn'`.
+- **root cause** — `ScatterFillBaseKernel` had no `TensorAssign` overload, so `scatter.value` fell
+  into a dispatch macro with no float8 entries; surfaced by upstream adding fp8 dtypes to
+  `OpInfo('scatter')`.
+- **implement** — one file, `src/ATen/native/xpu/sycl/ScatterGatherKernels.cpp`, +51.
+- **verify** — source build, 4 FAIL → 4 PASS, scatter/gather suites clean. Verdict PASSED.
+- **fan-out** — 1 `FIXED` + 3 `COVERED` on `agent/fix-issue-5272-4-test_redispatch_scatter`.
 
-Other outcomes you may see in the fan-out table instead of `FIXED` / `COVERED`: `ALREADY_FIXED`
-(no longer reproduces), `STALE_SKIP` (test passes now, its skip decorator should be removed — a
-follow-up, the bot does not remove it), `INVALID_ENTRY` (does not collect), `UNVERIFIED` /
-`NEEDS_HUMAN` (with a reason).
+Read the blocks in that order: if triage got the sub-items wrong, nothing after it matters. Other
+outcomes a row may carry instead of `FIXED` / `COVERED`: `ALREADY_FIXED`, `STALE_SKIP` (test passes
+now, its skip decorator should be removed — a follow-up, the bot does not remove it),
+`INVALID_ENTRY`, `UNVERIFIED` / `NEEDS_HUMAN`.
 
 ### 3. Where the patch is
 
