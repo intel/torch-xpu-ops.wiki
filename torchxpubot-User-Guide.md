@@ -202,7 +202,7 @@ Today one queue needs this: the
 *are* upstream pytorch issues. There, name the sub-item with `item=`:
 
 - **`item=<number>` is the `pytorch/pytorch` issue number of the sub-item** — the upstream
-  `DISABLED test_...` issue. It is exactly the number the trigger comment links and the triage /
+  `DISABLED test_...` issue. It is exactly the number the trigger comment named and the triage /
   fan-out tables print next to that test. It is **not** the torch-xpu-ops issue number, **not** the
   `1.` / `4.` sequence number in the table, and **not** a PR number. Example: sub-item 4 of the
   2026-09-17 batch is `test_redispatch_scatter_xpu_float8_e4m3fn`, whose upstream issue is
@@ -286,20 +286,20 @@ The same run also uploads `fix-issue-5079-transcript` (the full agent transcript
 ## Worked example: a CI DISABLED issue, end to end (#5272)
 
 This is the whole loop for a **CI tracking issue**: where the queue comes from, `@torchxpubot fix`,
-what the bot writes, where the patch actually is, how to apply it, and how to review it. Every link
-below is the real thing, from the batch mirrored on 2026-09-17.
+what the bot writes, where the patch actually is, how to apply it, and how to review it. The run
+walked through below is the real one from 2026-09-17.
 
 ### 0. Where the queue comes from
 
-A test that keeps failing on XPU CI gets a `DISABLED test_...` issue in **pytorch/pytorch**, and
-those are logged in [`chuanqi129/pytorch-xpu-ci#364`](https://github.com/chuanqi129/pytorch-xpu-ci/issues/364).
-The bot only watches issues in *this* repo, so each new upstream batch is mirrored as one comment on
+A test that keeps failing on XPU CI gets a `DISABLED test_...` issue in **pytorch/pytorch**. The bot
+only watches issues in *this* repo, so an engineer queues one by hand: comment `@torchxpubot fix` on
 **[[Tracking] CI DISABLED issues — intel/torch-xpu-ops#5272](https://github.com/intel/torch-xpu-ops/issues/5272)**
-and the fix is run over that comment.
+naming the upstream issue number(s). Nothing is copied in automatically — the comment you write *is*
+the batch.
 
 Two things are special about #5272, and worth knowing before you use it:
 
-- **The bot reads only the triggering comment** (plus the `pytorch/pytorch` issues it links), never
+- **The bot reads only the triggering comment** (plus the `pytorch/pytorch` issues it names), never
   the issue body and never the other comments. That is what keeps old batches from being
   re-processed every time; it also means everything a run needs must be in the comment you post.
 - **`allow_skip=true`** on this queue, because these are CI breaks. The agent fixes what it can and
@@ -308,23 +308,22 @@ Two things are special about #5272, and worth knowing before you use it:
 
 ### 1. Trigger
 
-One comment, command on the first line, the upstream disable issues listed below it —
-[the real one](https://github.com/intel/torch-xpu-ops/issues/5272#issuecomment-5707191806):
+One comment: the command on the first line, the upstream `DISABLED` issue numbers under it, one per
+line. That is the whole format — this is the run walked through below:
 
 ```markdown
 @torchxpubot fix
-
-Copied from chuanqi129/pytorch-xpu-ci#364 (2026-09-17). These tests are DISABLED upstream.
-
----
-
-Commit `c289554ff51af856c571927ec4a61478fa1ec3a7` — xpu.yml run 35124362966
-Disable issues:
-- https://github.com/pytorch/pytorch/issues/197334
-- https://github.com/pytorch/pytorch/issues/197335
-- https://github.com/pytorch/pytorch/issues/197336
-- https://github.com/pytorch/pytorch/issues/197337
+`pytorch/pytorch#197334`
+`pytorch/pytorch#197335`
+`pytorch/pytorch#197336`
+`pytorch/pytorch#197337`
 ```
+
+**Write the numbers in backticks — `` `pytorch/pytorch#197334` `` — never as a URL and never as a
+markdown link.** A rendered reference back-links this tracking issue onto the upstream pytorch issue,
+so every batch would spam the upstream issues with cross-references from a queue they do not care
+about. Backticks keep the number readable and copy-pasteable without the back-link. The bot follows
+the same rule in its own session comment.
 
 The bot reacts 👍 and posts `Starting automated fix on this issue.` with a link to the
 [workflow run](https://github.com/intel/torch-xpu-ops/actions/runs/35171979678). That one comment is
@@ -415,8 +414,8 @@ by the same patch but are still three separate sub-items: post a comment for eac
 fine), or the dashboard counts them as unreviewed work.
 
 Finally open the PR from the applied patch, in the repo `target_repo` named, with the root cause and
-test plan **in your own words** and a line disclosing the fix was produced with an AI agent. Link the
-upstream `pytorch/pytorch#197334`-`#197337` issues so the DISABLED tests can be re-enabled once it
-lands — and add the PR link back into your review note, which is how the next person finds the
-outcome.
+test plan **in your own words** and a line disclosing the fix was produced with an AI agent.
+Reference the upstream `pytorch/pytorch#197334`-`#197337` issues **there** — in a PR description the
+back-link is the point: it tells upstream a fix exists so the DISABLED tests can be re-enabled once
+it lands. Then add the PR link into your review note, which is how the next person finds the outcome.
 
