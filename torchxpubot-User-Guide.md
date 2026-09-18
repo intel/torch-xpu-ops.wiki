@@ -309,7 +309,15 @@ Two things are special about #5272, and worth knowing before you use it:
 ### 1. Trigger
 
 One comment: the command on the first line, the upstream `DISABLED` issue numbers under it, one per
-line. That is the whole format — this is the run walked through below:
+line.
+
+**One run covers the issues that look like one problem** — same test, same class, same error
+signature, e.g. one test parametrized over four dtypes. If there is only one such issue, put one
+number and nothing else. Unrelated failures go in separate comments: a batch is fanned out
+sequentially inside a single 300 min job, so bundling strangers together just means the later ones
+run out of runner.
+
+The run walked through below had four dtype variants of one test:
 
 ```markdown
 @torchxpubot fix
@@ -317,6 +325,13 @@ line. That is the whole format — this is the run walked through below:
 `pytorch/pytorch#197335`
 `pytorch/pytorch#197336`
 `pytorch/pytorch#197337`
+```
+
+and a single-issue one is exactly the same shape:
+
+```markdown
+@torchxpubot fix
+`pytorch/pytorch#196748`
 ```
 
 **Write the numbers in backticks — `` `pytorch/pytorch#197334` `` — never as a URL and never as a
