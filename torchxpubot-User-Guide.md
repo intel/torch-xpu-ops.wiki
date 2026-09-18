@@ -193,29 +193,31 @@ asserts the invariant the test was meant to guard. But the new assertion leans o
 and needs a comment naming where that threshold comes from. Opening a PR after that edit.
 ```
 
-### `item=` and `run=` — which sub-item, which run
+### `item=` — which sub-item the verdict is about
 
-A batch run (a tracking issue, e.g. the [CI DISABLED queue](#worked-example-a-ci-disabled-issue-end-to-end-5272))
-judges several unrelated tests in one session, so a bare verdict does not say which one it is about.
-Name it with `item=`:
+A batch run fans out over several **sub-items** (the checklist entries / fan-out table rows of a
+tracking issue) and judges them in one session, so a bare verdict does not say which one it means.
+Today one queue needs this: the
+[CI DISABLED tracking issue](#worked-example-a-ci-disabled-issue-end-to-end-5272), whose sub-items
+*are* upstream pytorch issues. There, name the sub-item with `item=`:
 
 - **`item=<number>` is the `pytorch/pytorch` issue number of the sub-item** — the upstream
-  `DISABLED test_...` issue. It is exactly the number the trigger comment links and the fan-out table
-  prints next to that test. It is **not** the torch-xpu-ops issue number, **not** the `1.` / `4.`
-  sequence number in the table, and **not** a PR number. Example: sub-item 4 of the 2026-09-17 batch
-  is `test_redispatch_scatter_xpu_float8_e4m3fn`, whose upstream issue is
+  `DISABLED test_...` issue. It is exactly the number the trigger comment links and the triage /
+  fan-out tables print next to that test. It is **not** the torch-xpu-ops issue number, **not** the
+  `1.` / `4.` sequence number in the table, and **not** a PR number. Example: sub-item 4 of the
+  2026-09-17 batch is `test_redispatch_scatter_xpu_float8_e4m3fn`, whose upstream issue is
   [`pytorch/pytorch#197334`](https://github.com/pytorch/pytorch/issues/197334) → `item=197334`.
-- **Required on a batch run.** A verdict with no `item=` on a multi-sub-item run is dropped, and the
-  work still shows as unreviewed.
+- **Required there.** A verdict with no `item=` on a multi-sub-item run is dropped, and the work
+  still shows as unreviewed.
 - **Write it in the bold text *and* inside the HTML marker.** The marker is invisible in the rendered
   page, so the bold line is all a human reader sees; the marker is what the dashboard parses.
 - **One comment per sub-item.** `COVERED` sub-items count too: if one patch fixed four tests, post
   four comments (same note is fine, one `item=` each), otherwise the other three stay unreviewed.
-- **`run=<run id>`** only when you are judging a run other than the newest one on the issue — again
-  in both places.
 - **Keep the marker exactly as spelled.** Lost verdicts so far came from a stray space
   (`<!-- review :strong-accepted ... -->`), a missing hyphen (`strong accepted`), and
   `strongly-rejected`. The parser tolerates those three now; do not add a fourth.
+- A single-bug issue has no sub-items, so its verdict carries no `item=` at all — the
+  [#5079 example](#worked-example-torchxpubot-fix-on-issue-5079) below.
 
 ```markdown
 **strong-accepted item=197334** <!-- review: strong-accepted item=197334 -->
@@ -226,7 +228,7 @@ regressions. Taken as-is, PR intel/torch-xpu-ops#XXXX.
 ```
 
 ```markdown
-**weak-rejected run=35171979678 item=197335** <!-- review: weak-rejected run=35171979678 item=197335 -->
+**weak-rejected item=197335** <!-- review: weak-rejected item=197335 -->
 
 notes: green only because the test is skipped, the kernel still lacks fp8.
 ```
@@ -395,7 +397,7 @@ git -C torch-xpu-ops rebase main      # then read the diff again
 Do the [hard rule](#hard-rule-understand-before-you-create-a-pr) first: root cause in your own words,
 diff line by line, verify claims checked. Then post the verdict as a **new comment** on #5272 — one
 per sub-item, each naming its upstream pytorch issue with `item=`
-(see [`item=` and `run=`](#item-and-run--which-sub-item-which-run)):
+(see [`item=`](#item--which-sub-item-the-verdict-is-about)):
 
 ```markdown
 **strong-accepted item=197334** <!-- review: strong-accepted item=197334 -->
