@@ -63,6 +63,11 @@ and `--onto` must be a branch named `release/x.xx`.
   applies stage labels. A run is capped at 300 minutes.
 - A malformed command gets an "invalid command" reply; insufficient permission gets a "permission denied" reply.
 
+# torchxpubot fix Guide
+
+Everything below is about `@torchxpubot fix` only: where it can run, when you may fire it, how to
+read a run, how to get the patch, and how to review it.
+
 ## Runner environment, and what it cannot reproduce
 
 Every `fix` run lands on the same stack. Read this before you trust a `NOT_REPRODUCED`, and before
