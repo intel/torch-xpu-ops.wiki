@@ -137,8 +137,12 @@ If it goes wrong, it is on the person who opened the PR, not on the bot.
 
 ## How to post a review verdict
 
-When the `fix` job ends, the workflow appends an `<!-- agent:review -->` template to the session
-comment (constant text appended by the workflow, not written by the model):
+**This is data collection.** The verdicts are scraped into the agent dashboard, and a run nobody
+reviews counts as unreviewed work — so the format is rigid: copy the template the job appends into a
+**new** comment, keep exactly one verdict line (bold text *and* its HTML marker, spelled exactly),
+say why after `notes:`.
+
+The template, appended to the session comment when the job ends:
 
 ````
 ## Review
@@ -157,72 +161,40 @@ notes:
 ```
 ````
 
-**Copy the block into a new comment, keep exactly one verdict line (including that line's HTML
-comment), and say why after `notes:`.** The bold text is for humans, the HTML comment is what gets
-scraped for the dashboard — keep both.
-
-What the verdicts mean:
-
 | Verdict | Meaning |
 |---|---|
-| `strong-accepted` | Patch is usable as-is, root cause is correct, take it straight to a PR |
-| `weak-accepted` | Right direction, but needs small human edits (drop dead code, add a test, reword) before a PR |
-| `weak-rejected` | The patch is not usable, but the analysis / reproduction is worth keeping |
-| `strong-rejected` | Wrong root cause, or it papers over the failure with a skip or a loosened assertion — do not use |
-| `issue-drop` | Not about the patch: the issue should never have been filed (accepted XPU/CUDA difference, corner case nobody intends to fix). Leaves the repair rate entirely instead of scoring as a failed repair |
+| `strong-accepted` | Usable as-is, root cause correct, take it straight to a PR |
+| `weak-accepted` | Right direction, needs small human edits before a PR |
+| `weak-rejected` | Not usable, but the analysis / reproduction is worth keeping |
+| `strong-rejected` | Wrong root cause, or it papers over the failure with a skip or a loosened assertion |
+| `issue-drop` | The issue should never have been filed (accepted XPU/CUDA difference, corner case nobody intends to fix) |
 
-Notes must say **why** that verdict: for accepted, the follow-up PR link and anything you changed on
-top of the patch; for rejected, what exactly is wrong. "LGTM" is not a review.
+`notes:` must say why — the PR link and what you changed on top of the patch, or exactly what is
+wrong. "LGTM" is not a review.
 
-Example comment:
+### On a CI DISABLED issue: add `item=<upstream pytorch issue>`
 
-```markdown
-<!-- review: weak-accepted -->
-**weak-accepted**
-
-notes: root cause is right (BMG num_sm=20 means the reductions are never split), and the diff
-asserts the invariant the test was meant to guard. But the new assertion leans on `LARGE_NUMELS`
-and needs a comment naming where that threshold comes from. Opening a PR after that edit.
-```
-
-### `item=` — which sub-item the verdict is about
-
-A batch run fans out over several **sub-items** (the checklist entries / fan-out table rows of a
-tracking issue) and judges them in one session, so a bare verdict does not say which one it means.
-Today one queue needs this: the
-[CI DISABLED tracking issue](#worked-example-a-ci-disabled-issue-end-to-end-5272), whose sub-items
-*are* upstream pytorch issues. There, name the sub-item with `item=`:
-
-- **`item=<number>` is the `pytorch/pytorch` issue number of the sub-item** — the upstream
-  `DISABLED test_...` issue. It is exactly the number the trigger comment named and the triage /
-  fan-out tables print next to that test. It is **not** the torch-xpu-ops issue number, **not** the
-  `1.` / `4.` sequence number in the table, and **not** a PR number. Example: sub-item 4 of the
-  2026-09-17 batch is `test_redispatch_scatter_xpu_float8_e4m3fn`, whose upstream issue is
-  [`pytorch/pytorch#197334`](https://github.com/pytorch/pytorch/issues/197334) → `item=197334`.
-- **Required there.** A verdict with no `item=` on a multi-sub-item run is dropped, and the work
-  still shows as unreviewed.
-- **Write it in the bold text *and* inside the HTML marker.** The marker is invisible in the rendered
-  page, so the bold line is all a human reader sees; the marker is what the dashboard parses.
-- **One comment per sub-item.** `COVERED` sub-items count too: if one patch fixed four tests, post
-  four comments (same note is fine, one `item=` each), otherwise the other three stay unreviewed.
-- **Keep the marker exactly as spelled.** Lost verdicts so far came from a stray space
-  (`<!-- review :strong-accepted ... -->`), a missing hyphen (`strong accepted`), and
-  `strongly-rejected`. The parser tolerates those three now; do not add a fourth.
-- A single-bug issue has no sub-items, so its verdict carries no `item=` at all — the
-  [#5079 example](#worked-example-a-torch-xpu-ops-ut-issue-end-to-end-5079) below.
+A CI DISABLED run judges several sub-items at once, so a bare verdict is dropped. `item=` is the
+**`pytorch/pytorch` issue number** of the sub-item — the number you put in the trigger comment and
+the triage list printed back. Not the torch-xpu-ops number, not the `4.` sequence number, not a PR.
+One comment per sub-item, `COVERED` ones included.
 
 ```markdown
 **strong-accepted item=197334** <!-- review: strong-accepted item=197334 -->
 
 notes: same `TensorAssign` overload as upstream CUDA (`ScatterGatherKernel.cu:513-554`), fp8
-dispatch list matches; source-build verify shows 4 fail → 4 pass with no scatter/gather
-regressions. Taken as-is, PR intel/torch-xpu-ops#XXXX.
+dispatch list matches; source-build verify shows 4 fail -> 4 pass, scatter/gather suites clean.
+Taken as-is, PR intel/torch-xpu-ops#XXXX.
 ```
 
-```markdown
-**weak-rejected item=197335** <!-- review: weak-rejected item=197335 -->
+A single-bug issue has no sub-items, so no `item=`:
 
-notes: green only because the test is skipped, the kernel still lacks fp8.
+```markdown
+**weak-accepted** <!-- review: weak-accepted -->
+
+notes: root cause is right (BMG num_sm=20 means the reductions are never split), but the new
+assertion leans on `LARGE_NUMELS` and needs a comment naming where that threshold comes from.
+Opening a PR after that edit.
 ```
 
 ## Worked example: a torch-xpu-ops UT issue, end to end (#5079)
@@ -405,7 +377,7 @@ git -C torch-xpu-ops rebase main      # then read the diff again
 Do the [hard rule](#hard-rule-understand-before-you-create-a-pr) first: root cause in your own words,
 diff line by line, verify claims checked. Then post the verdict as a **new comment** on #5272 — one
 per sub-item, each naming its upstream pytorch issue with `item=`
-(see [`item=`](#item--which-sub-item-the-verdict-is-about)):
+(see [`item=`](#on-a-ci-disabled-issue-add-itemupstream-pytorch-issue)):
 
 ```markdown
 **strong-accepted item=197334** <!-- review: strong-accepted item=197334 -->
@@ -417,10 +389,8 @@ source-build verify shows 4 fail → 4 pass with scatter/gather suites clean. Ta
 PR intel/torch-xpu-ops#XXXX.
 ```
 
-`197334` here is the **pytorch/pytorch issue number** of that sub-item — the same number the trigger
-comment linked and the triage/fan-out tables printed. `197335`, `197336` and `197337` were `COVERED`
-by the same patch but are still three separate sub-items: post a comment for each (same note is
-fine), or the dashboard counts them as unreviewed work.
+`197335`, `197336` and `197337` were `COVERED` by the same patch but are still three separate
+sub-items — post a comment for each (same note is fine) or they count as unreviewed.
 
 Finally open the PR from the applied patch, in the repo `target_repo` named, with the root cause and
 test plan **in your own words** and a line disclosing the fix was produced with an AI agent.
