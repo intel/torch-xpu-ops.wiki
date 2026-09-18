@@ -46,7 +46,7 @@ and `--onto` must be a branch named `release/x.xx`.
 | `@torchxpubot help` | Print the help message | Anyone |
 
 `fix` handles two shapes of issue: a **single bug** (one failing test, one patch — see the
-[#5079 example](#worked-example-torchxpubot-fix-on-issue-5079)) and a **batch / tracking issue**
+[UT issue example](#worked-example-a-torch-xpu-ops-ut-issue-end-to-end-5079)) and a **batch / tracking issue**
 (a parent listing several sub-items, fanned out one branch per sub-item — see the
 [CI DISABLED example](#worked-example-a-ci-disabled-issue-end-to-end-5272)).
 
@@ -217,7 +217,7 @@ Today one queue needs this: the
   (`<!-- review :strong-accepted ... -->`), a missing hyphen (`strong accepted`), and
   `strongly-rejected`. The parser tolerates those three now; do not add a fourth.
 - A single-bug issue has no sub-items, so its verdict carries no `item=` at all — the
-  [#5079 example](#worked-example-torchxpubot-fix-on-issue-5079) below.
+  [#5079 example](#worked-example-a-torch-xpu-ops-ut-issue-end-to-end-5079) below.
 
 ```markdown
 **strong-accepted item=197334** <!-- review: strong-accepted item=197334 -->
@@ -233,7 +233,7 @@ regressions. Taken as-is, PR intel/torch-xpu-ops#XXXX.
 notes: green only because the test is skipped, the kernel still lacks fp8.
 ```
 
-## Worked example: `@torchxpubot fix` on issue #5079
+## Worked example: a torch-xpu-ops UT issue, end to end (#5079)
 
 Issue [#5079](https://github.com/intel/torch-xpu-ops/issues/5079)
 *"[BMG] `test_combo_kernel_split_large_reductions` fails on BMG (pass on PVC) in torch-2.14"*
