@@ -70,21 +70,13 @@ read a run, how to get the patch, and how to review it.
 
 ## Runner environment, and what it cannot reproduce
 
-Every `fix` run lands on the same stack. Read this before you trust a `NOT_REPRODUCED`, and before
-you spend a run on an issue that names different hardware or a different driver.
+Every `fix` run lands on the same stack: **Arc Pro B60 (BMG)**, Linux, inside the
+**`intel/omix:0.3.0-devel-ubuntu26.04`** container — one card per container, and the GPU software
+stack (Level Zero / compute-runtime, OpenCL, SYCL compiler, oneDNN, oneMKL) is whatever that image
+tag bundles. The job cannot install or downgrade a driver.
 
-| | |
-|---|---|
-| Runner pool | `xpu-agent`, self-hosted, Linux |
-| GPU | **Arc Pro B60 (BMG)**, one card visible per container (a few PVC hosts exist in the pool) |
-| Container | `intel/omix:0.3.0-devel-ubuntu26.04`, privileged, `--device=/dev/dri` |
-| GPU software stack | whatever that **OMIX** image bundles — Level Zero / compute-runtime, OpenCL, the SYCL compiler, oneDNN, oneMKL. Pinned by the image tag; the job does not install a driver and cannot switch to another one |
-| Reproduce env | latest **nightly** XPU wheel (`torch`/`torchvision`/`torchaudio`) |
-| Verify env | the same nightly for a Python-only fix, or a PyTorch + torch-xpu-ops **source build** (1-3 h) for a C++/SYCL fix, `TORCH_XPU_ARCH_LIST=bmg,pvc` |
-| Host | large CPU count (512 on the B60 host), and normally idle |
-
-So the runner is one point in the (GPU × driver × oneAPI × OS × wheel) space, while the failure you
-are chasing may live somewhere else. Cases that regularly do **not** reproduce here:
+So the runner is one point in the (GPU × driver × OS) space, while the failure you are chasing may
+live somewhere else. Cases that regularly do **not** reproduce here:
 
 | The failure depends on | What you get, and what to do |
 |---|---|
@@ -98,9 +90,9 @@ are chasing may live somewhere else. Cases that regularly do **not** reproduce h
 
 Two rules follow:
 
-1. **`NOT_REPRODUCED` means "not reproducible on B60 + this OMIX image + today's nightly"**, not
-   "fixed". Before you close anything on it, check the Reproduce block's environment line (it always
-   names the wheel version and the card) against the environment in the issue.
+1. **`NOT_REPRODUCED` means "not reproducible on B60 + this OMIX image"**, not "fixed". Before you
+   close anything on it, check the Reproduce block's environment line against the environment in the
+   issue.
 2. If the issue's whole point is another driver, another DLE version, another OS, or another card,
    **do not spend a `fix` run on it.** It will burn up to 300 min of a shared runner and end in
    `NOT_REPRODUCED` / `NEEDS_HUMAN`.
