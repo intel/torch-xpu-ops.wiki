@@ -334,8 +334,10 @@ now, its skip decorator should be removed — a follow-up, the bot does not remo
 ### 3. Where the patch is
 
 **Nothing is pushed.** The fix lives on a local branch that dies with the runner, and is published as
-a **patch artifact** on the run page: open the
-[run](https://github.com/intel/torch-xpu-ops/actions/runs/35171979678) → *Artifacts* at the bottom,
+a **patch artifact** on the run page: open the 
+<img width="340" height="152" alt="image" src="https://github.com/user-attachments/assets/d3d937ee-3a6e-4c33-9d34-9dd55f0864dd" />
+
+[fix job](https://github.com/intel/torch-xpu-ops/actions/runs/35171979678) → *Artifacts* at the bottom,
 or use `gh`:
 
 ```bash
