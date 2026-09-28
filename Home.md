@@ -29,14 +29,14 @@ New here? Start with the repo [README](https://github.com/intel/torch-xpu-ops/bl
 
 | Page | What it covers |
 |---|---|
-| [ATen Operator Coverage Report](ATen-Operator-Coverage-Report) | Running `tools/check_ops.py` to diff XPU vs CUDA ATen op coverage (basic / sparse / sparse_csr / nested_tensor) |
+| [ATen Operator Coverage Report](ATen-Operator-Coverage-Report) | Running `tools/check_ops.py` to report XPU ATen op coverage and gaps (basic / sparse / sparse_csr / nested_tensor) |
 
 ## Automation & Agentic Workflows
 
 | Page | What it covers |
 |---|---|
 | [torchxpubot User Guide](torchxpubot-User-Guide) | Bot commands on PRs and issues (`fix`, `review`, `item=`, `run=`), runner limits, rules before triggering a fix, end-to-end worked examples |
-| [Agentic Skills User Guide](Agentic-Skills-User-Guide) | OpenCode setup, repo/`gh` permissions, and the skills for nightly CI triage, single-issue UT fixes, roofline perf analysis, and CUDA/XPU alignment |
+| [Agentic Skills User Guide](Agentic-Skills-User-Guide) | OpenCode setup, repo/`gh` permissions, and the skills for nightly CI triage, single-issue UT fixes, roofline perf analysis, and operator alignment |
 
 ## Elsewhere
 
