@@ -240,18 +240,17 @@ notes:
 | `strong-rejected` | Wrong root cause, or a skip / loosened assertion posing as a fix |
 | `issue-drop` | The issue should not exist (accepted XPU/CUDA difference, won't-fix corner case) |
 
-**On #5272, add `item=<pytorch issue number>`** to both the bold text and the marker — one comment per
-sub-item, `COVERED` ones included. Without it the verdict is dropped.
+Two cases only:
+
+- **torch-xpu-ops issue** — keep one verdict line as-is.
+- **#5272 (pytorch issues)** — keep one verdict line and add `item=<pytorch issue number>` to both the
+  bold text and the marker. One comment per sub-item, `COVERED` ones included.
 
 ```markdown
 **strong-accepted item=197334** <!-- review: strong-accepted item=197334 -->
 
 notes: root cause confirmed, matches upstream CUDA. Taken as-is, PR intel/torch-xpu-ops#XXXX.
 ```
-
-**`run=<id>`: almost never.** Only when the same item was re-queued (upstream reopened it) and you are
-reviewing an *earlier* run. The id is the number at the end of the `fix job` link in the session
-comment: `**weak-rejected run=35171979678 item=197335** <!-- review: weak-rejected run=35171979678 item=197335 -->`.
 
 ## Worked example: a torch-xpu-ops issue, end to end (#5079)
 
@@ -430,8 +429,7 @@ git -C torch-xpu-ops rebase main      # then read the diff again
 Do the [hard rule](#hard-rule-understand-the-root-cause-and-the-fix-then-create-the-pr-yourself) first: root cause in your own words,
 diff line by line, verify claims checked. Then post the verdict as a **new comment** on #5272 — one
 per sub-item, each naming its upstream pytorch issue with `item=`
-(see [review verdict](#how-to-post-a-review-verdict)). No `run=` unless the item was
-re-queued after the run you are judging — upstream reopened it — and you are reviewing the earlier one:
+(see [review verdict](#how-to-post-a-review-verdict)).:
 
 ```markdown
 **strong-accepted item=197334** <!-- review: strong-accepted item=197334 -->
