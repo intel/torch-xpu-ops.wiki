@@ -42,7 +42,7 @@ and `--onto` must be a branch named `release/x.xx`.
 | Command | What it does | Permission |
 |---|---|---|
 | `@torchxpubot fix [--on pvc] [--with omix 0.x.0]` | Reproduce the issue on an XPU runner, attempt a fix, export a patch artifact. `--on` picks the card (default B60), `--with` picks the OMIX image (default latest) | Owner/Member |
-| `@torchxpubot triage` | Shallow text-only triage: classify, detect reproducer, apply agent labels | Collaborator+ |
+| `@torchxpubot triage` | Shallow text-only triage: classify the issue and detect a reproducer | Collaborator+ |
 | `@torchxpubot help` | Print the help message | Anyone |
 
 ### Where `fix` is triggered
@@ -65,14 +65,6 @@ and `--onto` must be a branch named `release/x.xx`.
 ## Notes
 
 - **Fork PRs**: `rebase` and `lint` require "Allow edits from maintainers" on the PR, otherwise the job fails fast.
-- **`fix` never pushes**: the fix is committed to a local `agent/fix-issue-<N>` branch and exported as a
-  **patch artifact** on the workflow run. You download it, review it, and open the PR yourself.
-  A patch under `unverified/` means the fix never passed verification — treat it with extra care.
-- **`fix` runs on Linux only** — by default Arc Pro B60 (BMG) inside the latest `intel/omix`
-  container; `--on pvc` and `--with omix 0.x.0` switch card and image. See [Runner environment](#runner-environment-and-what-it-cannot-reproduce).
-- **`fix` is observable**: a run leaves exactly one comment, updated in place at every stage
-  (triage → root cause → diff → verification). It also writes status markers into the issue body and
-  applies stage labels. A run is capped at 300 minutes.
 - A malformed command gets an "invalid command" reply; insufficient permission gets a "permission denied" reply.
 
 # torchxpubot fix Guide
@@ -90,12 +82,12 @@ tag bundles. The job cannot install or downgrade a driver itself, but two option
 | Option | If omitted | Effect |
 |---|---|---|
 | `--on pvc` | Arc Pro B60 (BMG) | Run on a PVC (Data Center GPU Max) runner |
-| `--with omix 0.x.0` | latest `intel/omix` | Run inside `intel/omix` 0.x.0 — use it when the bug is tied to a specific driver / oneAPI bundle |
+| `--with omix 0.x.0` | latest `intel/omix` | Run inside an older `intel/omix` — currently `0.4.0` or `0.3.0`. Use it when the bug is tied to a specific driver / oneAPI bundle |
 
 They combine and go after the command (on #5272, on the first line):
 
 ```
-@torchxpubot fix --on pvc --with omix 0.2.0
+@torchxpubot fix --on pvc --with omix 0.3.0
 ```
 
 Pick them from the issue's environment; leave them off when the issue does not say.
@@ -118,8 +110,11 @@ Two rules follow:
 1. **`NOT_REPRODUCED` means "not reproducible on the card the run used"** — B60 by default, PVC
    with `--on pvc` — together with the OMIX image the run used. It does not mean "fixed". Before
    you close anything on it, compare the environment line in the Reproduce block with the
-   environment in the issue. A bug that does not reproduce on B60 may still reproduce on PVC, and
-   the other way round.
+   environment in the issue. A `NOT_REPRODUCED` usually means one of two things:
+   - **The issue is a false report** — it no longer fails anywhere.
+   - **The platform does not match** — if the issue is on PVC, re-trigger with
+     `@torchxpubot fix --on pvc`. For any other platform the CI system has no machine; try to
+     reproduce locally.
 2. If the issue's whole point is a stack `--on` / `--with` cannot reach (another OS, another card,
    a driver no OMIX tag ships), **do not spend a `fix` run on it.** It will burn up to 300 min of a shared runner and end in
    `NOT_REPRODUCED` / `NEEDS_HUMAN`.
@@ -167,6 +162,9 @@ The bot's patch is a candidate fix, not something to forward as-is. Before openi
 4. Write the root cause and test plan in the PR description **in your own words**, and disclose that
    the fix was produced with an AI agent.
 5. A patch under `unverified/` did **not** pass verification — do not open a PR from it by default.
+6. **Open the PR where the fix lives.** For a pytorch issue the fix result says whether the patch is
+   in pytorch, torch-xpu-ops, or both. If it is only in torch-xpu-ops, the pytorch issue is resolved
+   only after pytorch's `xpu.txt` commit pin is updated to include it.
 
 If it goes wrong, it is on the person who opened the PR, not on the bot.
 
@@ -221,8 +219,13 @@ rebase onto `main` and read the diff again.
 
 ## How to post a review verdict
 
-Verdicts are scraped into the agent dashboard; an unreviewed run counts as wasted work. Post a
-**new comment** with exactly **one** verdict — bold text *and* HTML marker, spelled exactly — plus
+Verdicts are scraped into the agent dashboard; an unreviewed run counts as wasted work.
+
+- **Where:** a new comment on the **same issue as the fix result** — the original torch-xpu-ops
+  issue, or #5272 for a pytorch issue triggered there.
+- **When:** review first, then open the PR; add the PR link to your notes once it exists.
+
+Post exactly **one** verdict — bold text *and* HTML marker, spelled exactly — plus
 `notes:` saying why (PR link and what you changed, or what is wrong; "LGTM" is not a review).
 The run appends this template to its session comment:
 
@@ -433,7 +436,7 @@ git -C torch-xpu-ops rebase main      # then read the diff again
 Do the [hard rule](#hard-rule-understand-the-root-cause-and-the-fix-then-create-the-pr-yourself) first: root cause in your own words,
 diff line by line, verify claims checked. Then post the verdict as a **new comment** on #5272 — one
 per sub-item, each naming its upstream pytorch issue with `item=`
-(see [review verdict](#how-to-post-a-review-verdict)).:
+(see [review verdict](#how-to-post-a-review-verdict)):
 
 ```markdown
 **strong-accepted item=197334** <!-- review: strong-accepted item=197334 -->
