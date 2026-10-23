@@ -45,7 +45,17 @@ and `--onto` must be a branch named `release/x.xx`.
 | `@torchxpubot triage` | Shallow text-only triage: classify the issue and detect a reproducer | Collaborator+ |
 | `@torchxpubot help` | Print the help message | Anyone |
 
-### Where `fix` is triggered
+## Notes
+
+- **Fork PRs**: `rebase` and `lint` require "Allow edits from maintainers" on the PR, otherwise the job fails fast.
+- A malformed command gets an "invalid command" reply; insufficient permission gets a "permission denied" reply.
+
+# torchxpubot fix Guide
+
+Everything below is about `@torchxpubot fix` only: where it can run, when you may fire it, how to
+read a run, how to get the patch, and how to review it.
+
+## Where `fix` is triggered
 
 `fix` targets two kinds of issue, and they are triggered in different places:
 
@@ -61,16 +71,6 @@ and `--onto` must be a branch named `release/x.xx`.
   queued automatically, and a manual trigger just runs the same item twice. Check #5272 first.
 - A #5272 trigger is a **batch**: one comment can name several pytorch issues that share one root
   cause, fanned out one branch per sub-item.
-
-## Notes
-
-- **Fork PRs**: `rebase` and `lint` require "Allow edits from maintainers" on the PR, otherwise the job fails fast.
-- A malformed command gets an "invalid command" reply; insufficient permission gets a "permission denied" reply.
-
-# torchxpubot fix Guide
-
-Everything below is about `@torchxpubot fix` only: where it can run, when you may fire it, how to
-read a run, how to get the patch, and how to review it.
 
 ## Runner environment, and what it cannot reproduce
 
