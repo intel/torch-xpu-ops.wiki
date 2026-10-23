@@ -41,14 +41,26 @@ and `--onto` must be a branch named `release/x.xx`.
 
 | Command | What it does | Permission |
 |---|---|---|
-| `@torchxpubot fix` | Reproduce the issue on an XPU runner, attempt a fix, export a patch artifact | Owner/Member |
+| `@torchxpubot fix [--on pvc] [--with omix 0.x.0]` | Reproduce the issue on an XPU runner, attempt a fix, export a patch artifact. `--on` picks the card (default B60), `--with` picks the OMIX image (default latest) | Owner/Member |
 | `@torchxpubot triage` | Shallow text-only triage: classify, detect reproducer, apply agent labels | Collaborator+ |
 | `@torchxpubot help` | Print the help message | Anyone |
 
-`fix` handles two shapes of issue: a **single bug** (one failing test, one patch — see the
-[UT issue example](#worked-example-a-torch-xpu-ops-ut-issue-end-to-end-5079)) and a **batch / tracking issue**
-(a parent listing several sub-items, fanned out one branch per sub-item — see the
-[CI DISABLED example](#worked-example-a-ci-disabled-issue-end-to-end-5272)).
+### Where `fix` is triggered
+
+`fix` targets two kinds of issue, and they are triggered in different places:
+
+| Issue lives in | Where to trigger | Who triggers | Example |
+|---|---|---|---|
+| **intel/torch-xpu-ops** | `@torchxpubot fix` on **that issue itself** — one issue, one bug, one patch | Engineer (Owner/Member) | [#5079](#worked-example-a-torch-xpu-ops-issue-end-to-end-5079) |
+| **pytorch/pytorch** — CI `DISABLED` issues from Chuanqi's [CI DISABLED tracking issue #5490](https://github.com/intel/torch-xpu-ops/issues/5490) | [#5272](https://github.com/intel/torch-xpu-ops/issues/5272) | **Automatic** — queued onto #5272 by automation, no comment needed | [#5272](#worked-example-a-pytorch-issue-via-5272-end-to-end) |
+| **pytorch/pytorch** — any other issue | [#5272](https://github.com/intel/torch-xpu-ops/issues/5272), naming the upstream issue number(s) | Engineer (Owner/Member) | [#5272](#worked-example-a-pytorch-issue-via-5272-end-to-end) |
+
+- **pytorch issues are only ever fixed through #5272.** The bot only listens to issues in this repo;
+  do not open a torch-xpu-ops issue per pytorch issue just to trigger `fix` on it.
+- **Do not hand-trigger CI DISABLED issues** that are already on Chuanqi's tracking issue [#5490](https://github.com/intel/torch-xpu-ops/issues/5490) — they are
+  queued automatically, and a manual trigger just runs the same item twice. Check #5272 first.
+- A #5272 trigger is a **batch**: one comment can name several pytorch issues that share one root
+  cause, fanned out one branch per sub-item.
 
 ## Notes
 
@@ -56,8 +68,8 @@ and `--onto` must be a branch named `release/x.xx`.
 - **`fix` never pushes**: the fix is committed to a local `agent/fix-issue-<N>` branch and exported as a
   **patch artifact** on the workflow run. You download it, review it, and open the PR yourself.
   A patch under `unverified/` means the fix never passed verification — treat it with extra care.
-- **`fix` runs on one hardware + software stack only** — Linux, Arc Pro B60 (BMG), inside the
-  pinned `intel/omix` container. See [Runner environment](#runner-environment-and-what-it-cannot-reproduce).
+- **`fix` runs on Linux only** — by default Arc Pro B60 (BMG) inside the latest `intel/omix`
+  container; `--on pvc` and `--with omix 0.x.0` switch card and image. See [Runner environment](#runner-environment-and-what-it-cannot-reproduce).
 - **`fix` is observable**: a run leaves exactly one comment, updated in place at every stage
   (triage → root cause → diff → verification). It also writes status markers into the issue body and
   applies stage labels. A run is capped at 300 minutes.
@@ -70,43 +82,65 @@ read a run, how to get the patch, and how to review it.
 
 ## Runner environment, and what it cannot reproduce
 
-Every `fix` run lands on the same stack: **Arc Pro B60 (BMG)**, Linux, inside the
-**`intel/omix:0.3.0-devel-ubuntu26.04`** container — one card per container, and the GPU software
+By default a `fix` run lands on **Arc Pro B60 (BMG)**, Linux, inside the
+**latest `intel/omix`** container — one card per container, and the GPU software
 stack (Level Zero / compute-runtime, OpenCL, SYCL compiler, oneDNN, oneMKL) is whatever that image
-tag bundles. The job cannot install or downgrade a driver.
+tag bundles. The job cannot install or downgrade a driver itself, but two options change the stack:
+
+| Option | If omitted | Effect |
+|---|---|---|
+| `--on pvc` | Arc Pro B60 (BMG) | Run on a PVC (Data Center GPU Max) runner |
+| `--with omix 0.x.0` | latest `intel/omix` | Run inside `intel/omix` 0.x.0 — use it when the bug is tied to a specific driver / oneAPI bundle |
+
+They combine and go after the command (on #5272, on the first line):
+
+```
+@torchxpubot fix --on pvc --with omix 0.2.0
+```
+
+Pick them from the issue's environment; leave them off when the issue does not say.
 
 So the runner is one point in the (GPU × driver × OS) space, while the failure you are chasing may
 live somewhere else. Cases that regularly do **not** reproduce here:
 
 | The failure depends on | What you get, and what to do |
 |---|---|
-| **A different card** — PVC / LNL / ARL / PTL / MTL / DG2 only, or a device property baked into an assertion (`multi_processor_count`, sub-group size, LSC width) | `NOT_REPRODUCED`, or `NEEDS_HUMAN(hardware_specific)`. B60-specific bugs are the sweet spot; anything else needs a human on that machine. The inverse also bites: [#5079](https://github.com/intel/torch-xpu-ops/issues/5079) reproduces **only** on BMG and passes on PVC |
-| **A different driver / compute-runtime / oneAPI (DLE) version** — a bug seen on a bare-metal PPA + Deep Learning Essentials install, an LTS driver, an older kernel, or an OMIX tag other than the pinned one | Not reproducible by construction: the image is pinned and the run has no way to downgrade the stack. A `NOT_REPRODUCED` here says nothing about the reporter's machine. Handle these by hand, and record the driver/DLE version in the issue |
+| **A card other than BMG / PVC** — LNL / ARL / PTL / MTL / DG2 only, or a device property baked into an assertion (`multi_processor_count`, sub-group size, LSC width) | `NOT_REPRODUCED`, or `NEEDS_HUMAN(hardware_specific)`. For PVC-only bugs use `--on pvc`; any other card needs a human on that machine. The default matters: [#5079](https://github.com/intel/torch-xpu-ops/issues/5079) reproduces **only** on BMG and passes on PVC |
+| **A different driver / compute-runtime / oneAPI (DLE) version** — a bug seen on a bare-metal PPA + Deep Learning Essentials install, an LTS driver, or an older kernel | If an OMIX tag bundles that stack, use `--with omix 0.x.0`. Otherwise not reproducible: a `NOT_REPRODUCED` says nothing about the reporter's machine. Handle by hand, and record the driver/DLE version in the issue |
 | **Windows** | Out of scope; the pool is Linux-only |
-| **Host speed or contention** — a wall-clock `timeout=N`, a perf threshold, an OOM tied to memory pressure | `CANNOT_VERIFY`. The B60 host is faster and idler than the XPU CI host, so timeouts pass here. Real case: [`pytorch/pytorch#196899`](https://github.com/pytorch/pytorch/issues/196899) fails 5/5 in CI at exactly 45 s and takes 20 s on the runner; the fix was accepted on a *control* (lower the bound, get the same signature back), not a before/after on the affected machine |
+| **Host speed or contention** — a wall-clock `timeout=N`, a perf threshold, an OOM tied to memory pressure | `CANNOT_VERIFY`. The agent host is faster and idler than the XPU CI host, so timeouts pass here. Real case: [`pytorch/pytorch#196899`](https://github.com/pytorch/pytorch/issues/196899) fails 5/5 in CI at exactly 45 s and takes 20 s on the runner; the fix was accepted on a *control* (lower the bound, get the same signature back), not a before/after on the affected machine |
 | **More than one GPU** — xccl / distributed / multi-card | One card per container, so most collectives cannot even start |
 | **A race or a flake** | One shot per run. Passing once here is not evidence; the verdict may swing between runs |
 | **A customer workload, a gated HF model, a big dataset, a specific numpy/triton pin** | Not available in the container; expect `CANNOT_VERIFY` |
 
 Two rules follow:
 
-1. **`NOT_REPRODUCED` means "not reproducible on B60 + this OMIX image"**, not "fixed". Before you
-   close anything on it, check the Reproduce block's environment line against the environment in the
-   issue.
-2. If the issue's whole point is another driver, another DLE version, another OS, or another card,
-   **do not spend a `fix` run on it.** It will burn up to 300 min of a shared runner and end in
+1. **`NOT_REPRODUCED` means "not reproducible on the card the run used"** — B60 by default, PVC
+   with `--on pvc` — together with the OMIX image the run used. It does not mean "fixed". Before
+   you close anything on it, compare the environment line in the Reproduce block with the
+   environment in the issue. A bug that does not reproduce on B60 may still reproduce on PVC, and
+   the other way round.
+2. If the issue's whole point is a stack `--on` / `--with` cannot reach (another OS, another card,
+   a driver no OMIX tag ships), **do not spend a `fix` run on it.** It will burn up to 300 min of a shared runner and end in
    `NOT_REPRODUCED` / `NEEDS_HUMAN`.
 
 ## Hard rule: before you run `@torchxpubot fix`
 
 A `fix` run occupies a shared XPU runner for up to 300 minutes and costs real money.
-Do not fire it speculatively. All of the following must hold:
+Do not fire it speculatively.
+
+This rule is for **manual triggers**: torch-xpu-ops issues, and pytorch issues you queue on #5272 by
+hand. CI DISABLED issues from Chuanqi's tracking issue [#5490](https://github.com/intel/torch-xpu-ops/issues/5490) are triggered automatically — do not trigger
+them yourself (see [Where `fix` is triggered](#where-fix-is-triggered)). Those runs are reviewed by
+the team that owns DISABLED-issue fixes.
+
+For a manual trigger, all of the following must hold:
 
 1. **The issue has a concrete reproducer** — an exact command plus expected vs. actual output.
    If it does not, run `@torchxpubot triage` first (cheap, text-only) and fix the issue body.
-2. **The failure is reachable on the runner** — one Linux + Arc Pro B60 + pinned OMIX image stack,
-   see [Runner environment](#runner-environment-and-what-it-cannot-reproduce). A bug that needs other
-   hardware, another OS, another driver / DLE version, or a customer workload is not `fix` material.
+2. **The failure is reachable on the runner** — Linux, BMG or PVC (`--on pvc`), default or chosen
+   OMIX image (`--with omix 0.x.0`), see [Runner environment](#runner-environment-and-what-it-cannot-reproduce).
+   A bug that needs other hardware, another OS, or a customer workload is not `fix` material.
 3. **It is one bug, not an epic** — a single failing test or a single defect. File a feature request
    or a vague "X is slow" report elsewhere; `fix` will just burn the runner.
 4. **No run is already in flight on that issue** — runs are serialized per issue and queue up rather
@@ -117,16 +151,17 @@ Do not fire it speculatively. All of the following must hold:
 `fix` only works on an **open issue** and only for `OWNER` / `MEMBER`; anything else is rejected
 outright.
 
-## Hard rule: understand before you create a PR
+## Hard rule: understand the root cause and the fix, then create the PR yourself
 
-> **You may only open a PR from the artifact patch after you have reviewed the patch yourself
-> and understood the root cause.**
+> **The bot never opens a PR. You open it — and only after you understand both the root cause and
+> the fix.**
 
 The bot's patch is a candidate fix, not something to forward as-is. Before opening a PR:
 
 1. Read the **Root-cause Analysis** in the session comment and be able to explain *why it broke*
    in your own words. If you cannot, do not open the PR.
-2. Read the patch line by line and confirm it fixes the root cause.
+2. Read the code diff line by line and confirm it fixes that root cause — not a skip, not a loosened
+   assertion dressed up as a fix.
 3. Read the **Verify** section and confirm its claims actually cover the fix. The run already
    verified the patch on real hardware — you do not need to re-run it locally.
 4. Write the root cause and test plan in the PR description **in your own words**, and disclose that
@@ -134,6 +169,51 @@ The bot's patch is a candidate fix, not something to forward as-is. Before openi
 5. A patch under `unverified/` did **not** pass verification — do not open a PR from it by default.
 
 If it goes wrong, it is on the person who opened the PR, not on the bot.
+
+**Best practice: hand the result comment to your local agent.** Copy the link to the bot's fix result
+comment (the session comment on the issue) and give it to your local coding agent, asking it to
+create the PR from the patch's code diff, e.g.:
+
+```
+Here is a torchxpubot fix result: <link to the session comment>.
+Download the patch from the fix job run linked under its summary, apply the code diff in
+<target_repo> on <base_sha>, rebase onto main, and open a PR. Do not change the fix itself.
+```
+
+The agent does the mechanical part (download, apply, rebase, PR boilerplate). Understanding the root
+cause and checking the diff (steps 1-3) are still yours.
+
+## Where the patch is
+
+**Nothing is pushed.** The fix lives on a local branch that dies with the runner. Everything the run
+produced is stored as **artifacts on the fix job workflow run** — the `fix job` link right under the
+summary, at the end of the session comment
+(`_Generated by [fix job](https://github.com/intel/torch-xpu-ops/actions/runs/<run-id>)._`).
+Open it → *Artifacts* at the bottom:
+
+<img width="340" height="152" alt="image" src="https://github.com/user-attachments/assets/d3d937ee-3a6e-4c33-9d34-9dd55f0864dd" />
+
+Three artifacts per run, named after the issue the bot was triggered on (for #5272, the tracking
+issue number, not the sub-item):
+
+| Artifact | Contents |
+|---|---|
+| `fix-issue-<N>-patch` | **the code**: one `git format-patch` series per fix, in a directory named after its slug, e.g. `test_redispatch_scatter/0001-Support-float8-dtypes-in-scatter-scalar-fill-on-XPU.patch`. A series under **`unverified/`** never passed verification |
+| `fix-issue-<N>-result` | metadata: `fix_result-<slug>.json` (`verdict`, `target_repo`, `branch`, `base_sha`, `head_sha`, `changed_files`, `covers`, `verify`); for #5272 also `batch_summary.json` (every sub-item and its outcome) |
+| `fix-issue-<N>-transcript` | **the agent session**: the full transcript — thinking plus every tool call and result. Look here when the session comment's claim and the diff do not line up |
+
+Or with `gh`:
+
+```bash
+RUN=<run-id>; N=<issue>
+gh run download $RUN --repo intel/torch-xpu-ops -n fix-issue-$N-patch      -D /tmp/fix
+gh run download $RUN --repo intel/torch-xpu-ops -n fix-issue-$N-result     -D /tmp/meta
+gh run download $RUN --repo intel/torch-xpu-ops -n fix-issue-$N-transcript -D /tmp/transcript
+```
+
+`fix_result` tells you **where** to apply the patch — `target_repo` is `torch-xpu-ops` or `pytorch`,
+and a torch-xpu-ops patch does not apply to a pytorch tree. Apply it on `base_sha` in that repo, then
+rebase onto `main` and read the diff again.
 
 ## How to post a review verdict
 
@@ -172,9 +252,9 @@ notes:
 `notes:` must say why — the PR link and what you changed on top of the patch, or exactly what is
 wrong. "LGTM" is not a review.
 
-### On a CI DISABLED issue: add `item=<upstream pytorch issue>`
+### On #5272 (pytorch issues): add `item=<upstream pytorch issue>`
 
-A CI DISABLED run judges several sub-items at once, so a bare verdict is dropped. `item=` is the
+A #5272 run judges several sub-items at once, so a bare verdict is dropped. `item=` is the
 **`pytorch/pytorch` issue number** of the sub-item — the number you put in the trigger comment and
 the triage list printed back. Not the torch-xpu-ops number, not the `4.` sequence number, not a PR.
 One comment per sub-item, `COVERED` ones included.
@@ -187,7 +267,7 @@ dispatch list matches; source-build verify shows 4 fail -> 4 pass, scatter/gathe
 Taken as-is, PR intel/torch-xpu-ops#XXXX.
 ```
 
-A single-bug issue has no sub-items, so no `item=`:
+A torch-xpu-ops issue has no sub-items, so no `item=`:
 
 ```markdown
 **weak-accepted** <!-- review: weak-accepted -->
@@ -224,7 +304,10 @@ notes: green only because the test is still skipped — the kernel has no fp8 pa
 re-queue after upstream reopened the issue, recorded so that run is not left unreviewed.
 ```
 
-## Worked example: a torch-xpu-ops UT issue, end to end (#5079)
+## Worked example: a torch-xpu-ops issue, end to end (#5079)
+
+<details>
+<summary>Show the #5079 walkthrough</summary>
 
 Issue [#5079](https://github.com/intel/torch-xpu-ops/issues/5079)
 *"[BMG] `test_combo_kernel_split_large_reductions` fails on BMG (pass on PVC) in torch-2.14"*
@@ -274,32 +357,45 @@ Issue [#5079](https://github.com/intel/torch-xpu-ops/issues/5079)
 The same run also uploads `fix-issue-5079-transcript` (the full agent transcript) and
 `fix-issue-5079-result` (metadata including `verdict: PASSED/FAILED`), both useful when reviewing.
 
-## Worked example: a CI DISABLED issue, end to end (#5272)
+</details>
 
-This is the whole loop for a **CI tracking issue**: where the queue comes from, `@torchxpubot fix`,
+## Worked example: a pytorch issue via #5272, end to end
+
+<details>
+<summary>Show the #5272 walkthrough</summary>
+
+This is the whole loop for a **pytorch/pytorch issue**: where the queue comes from, `@torchxpubot fix`,
 what the bot writes, where the patch actually is, how to apply it, and how to review it. The run
-walked through below is the real one from 2026-09-17.
+walked through below is the real one from 2026-09-17 (a CI DISABLED batch, triggered by hand before
+auto-trigger existed).
 
 ### 0. Where the queue comes from
 
-A test that keeps failing on XPU CI gets a `DISABLED test_...` issue in **pytorch/pytorch**. The bot
-only watches issues in *this* repo, so an engineer queues one by hand: comment `@torchxpubot fix` on
-**[[Tracking] CI DISABLED issues — intel/torch-xpu-ops#5272](https://github.com/intel/torch-xpu-ops/issues/5272)**
-naming the upstream issue number(s). Nothing is copied in automatically — the comment you write *is*
-the batch.
+The bot only watches issues in *this* repo, so every pytorch issue is queued on
+**[intel/torch-xpu-ops#5272](https://github.com/intel/torch-xpu-ops/issues/5272)** as a
+`@torchxpubot fix` comment naming the upstream issue number(s). That comment comes from one of two
+sources:
 
-Two things are special about #5272, and worth knowing before you use it:
+- **CI DISABLED issues — automatic.** A test that keeps failing on XPU CI gets a `DISABLED test_...`
+  issue in pytorch/pytorch and lands on Chuanqi's [CI DISABLED tracking issue #5490](https://github.com/intel/torch-xpu-ops/issues/5490). From there it is
+  queued onto #5272 automatically; nobody needs to comment. The DISABLED-issue fix team reviews these runs, starting at
+  [review](#4-review-then-the-pr).
+- **Any other pytorch issue — by hand.** An engineer (Owner/Member) posts the trigger comment on #5272
+  themselves, following [Trigger](#1-trigger) below.
+
+Either way the trigger comment *is* the batch. Two things are special about #5272, and worth knowing
+before you use it:
 
 - **The bot reads only the triggering comment** (plus the `pytorch/pytorch` issues it names), never
   the issue body and never the other comments. That is what keeps old batches from being
   re-processed every time; it also means everything a run needs must be in the comment you post.
-- **`allow_skip=true`** on this queue, because these are CI breaks. The agent fixes what it can and
+- **`allow_skip=true`** on this queue, because most of it is CI breaks. The agent fixes what it can and
   may fall back to a skip *with a tracking issue* when the real fix needs a dependency or is
   feature-sized. A skip that pretends to be a fix is exactly what a `strong-rejected` is for.
 
 ### 1. Trigger
 
-One comment: the command on the first line, the upstream `DISABLED` issue numbers under it, one per
+One comment: the command on the first line, the upstream pytorch issue numbers under it, one per
 line.
 
 **One run covers the issues that look like one problem** — same test, same class, same error
@@ -360,31 +456,12 @@ now, its skip decorator should be removed — a follow-up, the bot does not remo
 
 ### 3. Where the patch is
 
-**Nothing is pushed.** The fix lives on a local branch that dies with the runner, and is published as
-a **patch artifact** on the run page: open the 
-<img width="340" height="152" alt="image" src="https://github.com/user-attachments/assets/d3d937ee-3a6e-4c33-9d34-9dd55f0864dd" />
-
-[fix job](https://github.com/intel/torch-xpu-ops/actions/runs/35171979678) → *Artifacts* at the bottom,
-or use `gh`:
-
-```bash
-RUN=35171979678
-gh run download $RUN --repo intel/torch-xpu-ops -n fix-issue-5272-patch  -D /tmp/fix
-gh run download $RUN --repo intel/torch-xpu-ops -n fix-issue-5272-result -D /tmp/meta
-```
-
-Three artifacts per run, named after the **tracking issue** number, not the sub-item:
-
-| Artifact | Contents |
-|---|---|
-| `fix-issue-5272-patch` | one `git format-patch` series per fixed sub-item, in a directory named after its slug: `test_redispatch_scatter/0001-Support-float8-dtypes-in-scatter-scalar-fill-on-XPU.patch`. A series under **`unverified/`** never passed verification |
-| `fix-issue-5272-result` | `fix_result-<slug>.json` (`verdict`, `target_repo`, `branch`, `base_sha`, `head_sha`, `changed_files`, `covers`, `verify`) and `batch_summary.json` (every sub-item and its outcome) |
-| `fix-issue-5272-transcript` | the full agent transcript — thinking plus every tool call and result. This is where you look when the session comment's claim and the diff do not line up |
-
-`fix_result` is what tells you **where** to apply the patch — `target_repo` is `torch-xpu-ops` or
-`pytorch`, and a torch-xpu-ops patch does not apply to a pytorch tree:
+As in [Where the patch is](#where-the-patch-is), from the
+[fix job](https://github.com/intel/torch-xpu-ops/actions/runs/35171979678) run:
 
 ```console
+$ gh run download 35171979678 --repo intel/torch-xpu-ops -n fix-issue-5272-patch  -D /tmp/fix
+$ gh run download 35171979678 --repo intel/torch-xpu-ops -n fix-issue-5272-result -D /tmp/meta
 $ jq -r '.verdict, .target_repo, .branch, .base_sha, .changed_files[]' /tmp/meta/**/fix_result-*.json
 PASSED
 torch-xpu-ops
@@ -392,8 +469,6 @@ agent/fix-issue-5272-4-test_redispatch_scatter
 1a18a33169ec32d1aa4d835833c9192e76cd793b
 src/ATen/native/xpu/sycl/ScatterGatherKernels.cpp
 ```
-
-Apply it on the base it was cut from, in that repo:
 
 ```bash
 git -C torch-xpu-ops checkout -b fix-scatter-fp8 1a18a33169ec32d1aa4d835833c9192e76cd793b
@@ -403,10 +478,10 @@ git -C torch-xpu-ops rebase main      # then read the diff again
 
 ### 4. Review, then the PR
 
-Do the [hard rule](#hard-rule-understand-before-you-create-a-pr) first: root cause in your own words,
+Do the [hard rule](#hard-rule-understand-the-root-cause-and-the-fix-then-create-the-pr-yourself) first: root cause in your own words,
 diff line by line, verify claims checked. Then post the verdict as a **new comment** on #5272 — one
 per sub-item, each naming its upstream pytorch issue with `item=`
-(see [`item=`](#on-a-ci-disabled-issue-add-itemupstream-pytorch-issue)). No `run=` unless the item was
+(see [`item=`](#on-5272-pytorch-issues-add-itemupstream-pytorch-issue)). No `run=` unless the item was
 re-queued after the run you are judging — upstream reopened it — and you are reviewing the earlier one
 (see [`run=`](#runid-only-for-an-earlier-run-of-a-re-queued-item)):
 
@@ -429,3 +504,4 @@ Reference the upstream `pytorch/pytorch#197334`-`#197337` issues **there** — i
 back-link is the point: it tells upstream a fix exists so the DISABLED tests can be re-enabled once
 it lands. Then add the PR link into your review note, which is how the next person finds the outcome.
 
+</details>
