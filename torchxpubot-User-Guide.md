@@ -1,5 +1,7 @@
 # torchxpubot User Guide
 
+> New here? Start with the [torchxpubot Quick Guide](https://github.com/intel/torch-xpu-ops/wiki/torchxpubot-Quick-Guide).
+
 `@torchxpubot` is the GitHub comment bot for torch-xpu-ops, driven by
 [`.github/workflows/bot.yml`](https://github.com/intel/torch-xpu-ops/blob/main/.github/workflows/bot.yml).
 Trigger it by posting a comment on an issue or a PR.
