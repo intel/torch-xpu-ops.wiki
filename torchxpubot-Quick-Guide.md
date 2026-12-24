@@ -1,5 +1,7 @@
 # torchxpubot Quick Guide
 
+See [torchxpubot Design](https://github.com/intel/torch-xpu-ops/wiki/torchxpubot-Design) for the bot workflows.
+
 `@torchxpubot` is the comment bot for torch-xpu-ops. Comment on an issue or PR to merge, rebase, rerun CI, get an AI review, or have it **reproduce and attempt a fix for a bug on a real XPU machine**.
 
 > Full reference: [torchxpubot User Guide](https://github.com/intel/torch-xpu-ops/wiki/torchxpubot-User-Guide)
